@@ -1,0 +1,11 @@
+# Minimal, pinned dependency set for the serving container — deliberately
+# NOT the full requirements.txt (which also carries pytest, evidently,
+# httpx for tests). The deployed image should only install what /predict
+# and /metrics actually need. See DECISIONS.md, Phase 3.
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+mlflow==3.15.1
+scikit-learn==1.9.0
+pandas==2.3.3
+numpy==2.5.2
+prometheus_client==0.26.0

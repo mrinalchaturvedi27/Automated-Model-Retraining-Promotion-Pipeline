@@ -1,0 +1,5 @@
+train_set_sha256=476c84df200b835d11147f54daa7e51cfa03ecfd72210954c0d4d2fc7f46cde3 rows=5000 fraud=360
+eval_set_sha256=1f602502cdbf0aaae7c659cdcb0c17eefaf3177b313e851cb2c60600fa59942d rows=5000 fraud=57
+current_set_sha256=38c70aae6e7fc3daa3fc1f2e8e8935e0acf8b4e5815c268ae5427fd98c2e2352 rows=5000 fraud=75
+random_seed=42
+source=ULB Credit Card Fraud Detection dataset, split by Time (chronological, not random)

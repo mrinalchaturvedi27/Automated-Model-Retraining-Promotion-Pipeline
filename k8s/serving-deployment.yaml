@@ -1,0 +1,117 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlops-serving
+  labels:
+    app: mlops-serving
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mlops-serving
+  template:
+    metadata:
+      labels:
+        app: mlops-serving
+    spec:
+      containers:
+        - name: mlops-serving
+          image: mlops-serving:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlops-serving
+  labels:
+    app: mlops-serving
+spec:
+  selector:
+    app: mlops-serving
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+  type: ClusterIP
+---
+# `release: kps` is required for discovery — the cluster's existing
+# kube-prometheus-stack Prometheus only watches ServiceMonitors carrying
+# that label (its serviceMonitorSelector). See DECISIONS.md, Phase 3.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: mlops-serving
+  labels:
+    release: kps
+spec:
+  selector:
+    matchLabels:
+      app: mlops-serving
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+# Minimal alerting on the 3 metrics app.py already exposes — no new
+# instrumentation needed. `release: kps` again required for the cluster's
+# kube-prometheus-stack ruleSelector to pick this up (same reasoning as the
+# ServiceMonitor above).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: mlops-serving
+  labels:
+    release: kps
+spec:
+  groups:
+    - name: mlops-serving
+      rules:
+        - alert: MLOpsServingHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{job="mlops-serving", status=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{job="mlops-serving"}[5m]))
+            > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "mlops-serving 5xx rate above 5% over 5m"
+        - alert: MLOpsServingHighLatency
+          expr: |
+            histogram_quantile(0.99,
+              sum(rate(http_request_duration_seconds_bucket{job="mlops-serving", path="/predict"}[5m])) by (le)
+            ) > 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "mlops-serving /predict p99 latency above 1s over 5m"
+        - alert: MLOpsServingTargetDown
+          expr: up{job="mlops-serving"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "mlops-serving target is down"

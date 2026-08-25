@@ -1,0 +1,9 @@
+.venv/
+.venv-airflow/
+.airflow_home/
+.git/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+airflow/
